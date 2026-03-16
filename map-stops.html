@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KrasTrack - Мои остановки</title>
+    
+    <!-- PWA Meta -->
+    <meta name="theme-color" content="#0B3B2C">
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- TailwindCSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- OpenLayers CSS & JS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v9.2.4/ol.css">
+    <script src="https://cdn.jsdelivr.net/npm/ol@v9.2.4/dist/ol.js"></script>
+    
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        
+        body {
+            background-color: #F8F9FA;
+            color: #2D3436;
+            padding-bottom: 80px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        #map {
+            height: calc(100vh - 180px);
+            width: 100%;
+            border-radius: 24px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        
+        .map-container {
+            flex: 1;
+            padding: 1rem;
+            position: relative;
+        }
+        
+        .stats-panel {
+            position: absolute;
+            top: 30px;
+            left: 30px;
+            background: white;
+            border-radius: 16px;
+            padding: 1rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+        
+        .stops-list {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            background: white;
+            border-radius: 16px;
+            padding: 1rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            z-index: 1000;
+            width: 240px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .stop-item {
+            display: flex;
+            align-items: center;
+            padding: 0.5rem;
+            border-bottom: 1px solid #E9ECEF;
+            cursor: pointer;
+        }
+        
+        .stop-item:hover {
+            background: #F2C94C20;
+        }
+        
+        .stop-badge {
+            width: 28px;
+            height: 28px;
+            border-radius: 14px;
+            background: #0B3B2C;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-right: 0.75rem;
+        }
+        
+        .stop-name {
+            font-weight: 500;
+            font-size: 0.9rem;
+        }
+        
+        .stop-count {
+            font-size: 0.7rem;
+            color: #6C757D;
+        }
+        
+        .legend {
+            position: absolute;
+            bottom: 100px;
+            left: 30px;
+            background: white;
+            padding: 0.75rem;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+        
+        .legend-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 8px;
+            margin-right: 0.5rem;
+        }
+        
+        .small-dot { background: #6C757D; }
+        .medium-dot { background: #0B3B2C; }
+        .large-dot { background: #F2C94C; }
+        
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            padding: 0.75rem 1.5rem;
+            display: flex;
+            justify-content: space-around;
+            box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.05);
+            border-radius: 24px 24px 0 0;
+            z-index: 1000;
+        }
+        
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #ADB5BD;
+            text-decoration: none;
+            font-size: 0.75rem;
+        }
+        
+        .nav-item.active {
+            color: #0B3B2C;
+            font-weight: 600;
+        }
+        
+        .nav-item i {
+            font-size: 1.5rem;
+            margin-bottom: 0.25rem;
+        }
+        
+        .reset-btn {
+            position: absolute;
+            bottom: 100px;
+            right: 30px;
+            background: white;
+            width: 44px;
+            height: 44px;
+            border-radius: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            cursor: pointer;
+            z-index: 1000;
+            border: none;
+            color: #0B3B2C;
+        }
+        
+        .refresh-btn {
+            position: absolute;
+            bottom: 160px;
+            right: 30px;
+            background: white;
+            width: 44px;
+            height: 44px;
+            border-radius: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            cursor: pointer;
+            z-index: 1000;
+            border: none;
+            color: #0B3B2C;
+        }
+    </style>
+</head>
+<body>
+    <!-- Офлайн индикатор -->
+<div id="offlineIndicator" style="
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: #F2C94C;
+    color: #2D3436;
+    text-align: center;
+    padding: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    z-index: 9999;
+    transform: translateY(-100%);
+    transition: transform 0.3s;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+">
+    <i class="fas fa-wifi mr-2"></i>
+    <span>Вы работаете в офлайн-режиме</span>
+</div>
+
+<script>
+    // Индикатор офлайн режима
+    function updateOnlineStatus() {
+        const indicator = document.getElementById('offlineIndicator');
+        if (!navigator.onLine) {
+            indicator.style.transform = 'translateY(0)';
+        } else {
+            indicator.style.transform = 'translateY(-100%)';
+        }
+    }
+    
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+    updateOnlineStatus();
+    
+    // Принудительная регистрация Service Worker
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('sw.js')
+                .then(reg => {
+                    console.log('SW registered:', reg);
+                    
+                    // Проверяем, активен ли SW
+                    if (reg.active) {
+                        console.log('SW активен, версия:', CACHE_NAME);
+                    }
+                    
+                    // Слушаем обновления
+                    reg.addEventListener('updatefound', () => {
+                        const newWorker = reg.installing;
+                        console.log('Найдено обновление SW');
+                        
+                        newWorker.addEventListener('statechange', () => {
+                            if (newWorker.state === 'installed') {
+                                if (navigator.serviceWorker.controller) {
+                                    console.log('Новая версия готова, перезагрузите страницу');
+                                    // Можно показать уведомление о необходимости обновления
+                                }
+                            }
+                        });
+                    });
+                })
+                .catch(err => {
+                    console.error('SW registration failed:', err);
+                });
+        });
+    }
+</script>
+    <!-- Header -->
+    <div class="flex items-center justify-between p-4">
+        <div class="flex items-center">
+            <a href="index.html" class="text-2xl mr-4 text-[#0B3B2C]">
+                <i class="fas fa-arrow-left"></i>
+            </a>
+            <div>
+                <h1 class="text-2xl font-bold text-[#0B3B2C]">Мои остановки</h1>
+                <p class="text-gray-500 text-sm" id="basedOnInfo">Загрузка...</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="map-container relative">
+        <!-- Статистика -->
+        <div class="stats-panel">
+            <div class="text-sm text-gray-500">Всего билетов</div>
+            <div class="text-2xl font-bold text-[#0B3B2C]" id="totalTickets">0</div>
+            <div class="text-sm text-gray-500 mt-2">Использовано</div>
+            <div class="text-xl font-bold text-[#F2C94C]" id="usedStops">0</div>
+        </div>
+        
+        <!-- Список остановок -->
+        <div class="stops-list">
+            <div class="font-semibold mb-2 text-sm">Мои остановки</div>
+            <div id="stopsList"></div>
+        </div>
+        
+        <!-- Легенда -->
+        <div class="legend">
+            <div class="font-semibold mb-1 text-xs">Частота</div>
+            <div class="flex items-center gap-2">
+                <div class="flex items-center">
+                    <div class="legend-dot small-dot"></div>
+                    <span class="text-xs">1-2</span>
+                </div>
+                <div class="flex items-center">
+                    <div class="legend-dot medium-dot"></div>
+                    <span class="text-xs">3-5</span>
+                </div>
+                <div class="flex items-center">
+                    <div class="legend-dot large-dot"></div>
+                    <span class="text-xs">6+</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Кнопки -->
+        <button class="refresh-btn" id="refreshBtn">
+            <i class="fas fa-sync-alt"></i>
+        </button>
+        
+        <button class="reset-btn" id="resetView">
+            <i class="fas fa-crosshairs"></i>
+        </button>
+        
+        <!-- Карта -->
+        <div id="map"></div>
+    </div>
+    
+    <!-- Навигация -->
+    <nav class="bottom-nav">
+        <a href="index.html" class="nav-item">
+            <i class="fas fa-home"></i>
+            <span>Главная</span>
+        </a>
+        <a href="dashboard.html" class="nav-item">
+            <i class="fas fa-chart-pie"></i>
+            <span>Дашборд</span>
+        </a>
+        <a href="map-routes.html" class="nav-item">
+            <i class="fas fa-map"></i>
+            <span>Маршруты</span>
+        </a>
+        <a href="map-stops.html" class="nav-item active">
+            <i class="fas fa-map-marked-alt"></i>
+            <span>Остановки</span>
+        </a>
+    </nav>
+    
+    <script>
+        // ============ РАБОТА С БИЛЕТАМИ ============
+        function getTicketsFromStorage() {
+            try {
+                const stored = localStorage.getItem('krastrack_tickets');
+                return stored ? JSON.parse(stored) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+        
+        function getStopStats() {
+            const tickets = getTicketsFromStorage();
+            const stats = {};
+            
+            tickets.forEach(ticket => {
+                // Начальная остановка
+                if (!stats[ticket.startStop]) {
+                    stats[ticket.startStop] = { count: 0, asStart: 0, asEnd: 0 };
+                }
+                stats[ticket.startStop].count++;
+                stats[ticket.startStop].asStart++;
+                
+                // Конечная остановка
+                if (!stats[ticket.endStop]) {
+                    stats[ticket.endStop] = { count: 0, asStart: 0, asEnd: 0 };
+                }
+                stats[ticket.endStop].count++;
+                stats[ticket.endStop].asEnd++;
+            });
+            
+            return stats;
+        }
+        
+        // ============ ДАННЫЕ ОСТАНОВОК ============
+        const STOPS_DB = [
+            { name: "Автовокзал Восточный", lat: 56.0333, lon: 92.9961 },
+            { name: "Предмостная площадь", lat: 56.0556, lon: 92.8947 },
+            { name: "Железнодорожный вокзал", lat: 56.0314, lon: 92.8686 },
+            { name: "Красная площадь", lat: 56.0125, lon: 92.8956 },
+            { name: "Театр оперы и балета", lat: 56.0147, lon: 92.8752 },
+            { name: "ул. Гусарова", lat: 56.0483, lon: 92.9258 },
+            { name: "ДК имени 1 Мая", lat: 56.0501, lon: 92.9204 },
+            { name: "ул. Калинина", lat: 56.0489, lon: 92.9432 },
+            { name: "ТРК Комсомолл", lat: 56.0219, lon: 92.9089 },
+            { name: "Центральный рынок", lat: 56.0083, lon: 92.8861 }
+        ];
+        
+        // ============ КАРТА ============
+        class StopsMap {
+            constructor() {
+                this.map = null;
+                this.vectorSource = null;
+                this.popup = null;
+                this.center = ol.proj.fromLonLat([92.8932, 56.0153]);
+                
+                if (document.readyState === 'loading') {
+                    document.addEventListener('DOMContentLoaded', () => this.init());
+                } else {
+                    this.init();
+                }
+            }
+            
+            init() {
+                this.initMap();
+                this.loadData();
+                this.initEventListeners();
+                setInterval(() => this.loadData(), 3000);
+            }
+            
+            initMap() {
+                this.map = new ol.Map({
+                    target: 'map',
+                    layers: [
+                        new ol.layer.Tile({
+                            source: new ol.source.OSM()
+                        })
+                    ],
+                    view: new ol.View({
+                        center: this.center,
+                        zoom: 12
+                    })
+                });
+                
+                this.vectorSource = new ol.source.Vector();
+                const vectorLayer = new ol.layer.Vector({
+                    source: this.vectorSource
+                });
+                this.map.addLayer(vectorLayer);
+            }
+            
+            loadData() {
+                const stopStats = getStopStats();
+                const tickets = getTicketsFromStorage();
+                
+                document.getElementById('totalTickets').textContent = tickets.length;
+                document.getElementById('usedStops').textContent = Object.keys(stopStats).length;
+                document.getElementById('basedOnInfo').textContent = 
+                    tickets.length === 0 ? 'Нет билетов' : `на основе ${tickets.length} билетов`;
+                
+                this.renderStops(stopStats);
+                this.renderStopsList(stopStats);
+            }
+            
+            renderStops(stopStats) {
+                this.vectorSource.clear();
+                
+                if (Object.keys(stopStats).length === 0) return;
+                
+                const counts = Object.values(stopStats).map(s => s.count);
+                const maxCount = Math.max(...counts);
+                
+                STOPS_DB.forEach(stop => {
+                    const stats = stopStats[stop.name];
+                    if (!stats) return;
+                    
+                    const count = stats.count;
+                    const radius = 8 + (count / maxCount) * 18;
+                    
+                    // Цвет в зависимости от роли
+                    let color;
+                    if (stats.asStart > stats.asEnd) color = '#0B3B2C';
+                    else if (stats.asEnd > stats.asStart) color = '#F2C94C';
+                    else color = '#6C757D';
+                    
+                    const point = new ol.geom.Point(
+                        ol.proj.fromLonLat([stop.lon, stop.lat])
+                    );
+                    
+                    const feature = new ol.Feature({
+                        geometry: point,
+                        name: stop.name,
+                        count: count,
+                        asStart: stats.asStart,
+                        asEnd: stats.asEnd
+                    });
+                    
+                    feature.setStyle(
+                        new ol.style.Style({
+                            image: new ol.style.Circle({
+                                radius: radius,
+                                fill: new ol.style.Fill({ color: color }),
+                                stroke: new ol.style.Stroke({ color: 'white', width: 2 })
+                            })
+                        })
+                    );
+                    
+                    this.vectorSource.addFeature(feature);
+                });
+            }
+            
+            renderStopsList(stopStats) {
+                const listElement = document.getElementById('stopsList');
+                
+                if (Object.keys(stopStats).length === 0) {
+                    listElement.innerHTML = `
+                        <div class="text-center text-gray-400 p-4">
+                            <i class="fas fa-ticket-alt text-3xl mb-2 opacity-30"></i>
+                            <p class="text-sm">Нет остановок</p>
+                            <p class="text-xs mt-2">Добавьте билеты на главной</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                const sortedStops = Object.entries(stopStats)
+                    .sort((a, b) => b[1].count - a[1].count)
+                    .map(([name, stats]) => ({ name, ...stats }));
+                
+                listElement.innerHTML = sortedStops.map(stop => `
+                    <div class="stop-item" data-stop="${stop.name}">
+                        <div class="stop-badge">${stop.count}</div>
+                        <div>
+                            <div class="stop-name">${stop.name}</div>
+                            <div class="stop-count">С:${stop.asStart} / Ф:${stop.asEnd}</div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            
+            showStopPopup(feature, coordinate) {
+                const name = feature.get('name');
+                const count = feature.get('count');
+                const asStart = feature.get('asStart');
+                const asEnd = feature.get('asEnd');
+                
+                if (this.popup) {
+                    this.map.removeOverlay(this.popup);
+                }
+                
+                const element = document.createElement('div');
+                element.className = 'bg-white rounded-xl p-3 shadow-lg min-w-[200px]';
+                element.innerHTML = `
+                    <div class="font-bold text-[#0B3B2C] mb-2">${name}</div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-gray-500">Всего:</span>
+                        <span class="font-bold">${count}</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-gray-500">Отправления:</span>
+                        <span class="font-bold">${asStart}</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-gray-500">Прибытия:</span>
+                        <span class="font-bold">${asEnd}</span>
+                    </div>
+                `;
+                
+                this.popup = new ol.Overlay({
+                    element: element,
+                    positioning: 'bottom-center',
+                    offset: [0, -10]
+                });
+                
+                this.map.addOverlay(this.popup);
+                this.popup.setPosition(coordinate);
+            }
+            
+            initEventListeners() {
+                this.map.on('click', (evt) => {
+                    const feature = this.map.forEachFeatureAtPixel(evt.pixel, (feature) => feature);
+                    
+                    if (feature) {
+                        this.showStopPopup(feature, evt.coordinate);
+                    } else if (this.popup) {
+                        this.map.removeOverlay(this.popup);
+                        this.popup = null;
+                    }
+                });
+                
+                document.getElementById('stopsList').addEventListener('click', (e) => {
+                    const item = e.target.closest('.stop-item');
+                    if (item) {
+                        const stopName = item.dataset.stop;
+                        const stop = STOPS_DB.find(s => s.name === stopName);
+                        
+                        if (stop) {
+                            const coord = ol.proj.fromLonLat([stop.lon, stop.lat]);
+                            this.map.getView().animate({
+                                center: coord,
+                                zoom: 15,
+                                duration: 500
+                            });
+                        }
+                    }
+                });
+                
+                document.getElementById('refreshBtn').addEventListener('click', () => {
+                    this.loadData();
+                });
+                
+                document.getElementById('resetView').addEventListener('click', () => {
+                    this.map.getView().animate({
+                        center: this.center,
+                        zoom: 12,
+                        duration: 500
+                    });
+                    
+                    if (this.popup) {
+                        this.map.removeOverlay(this.popup);
+                        this.popup = null;
+                    }
+                });
+            }
+        }
+        
+        new StopsMap();
+    </script>
+</body>
+</html>

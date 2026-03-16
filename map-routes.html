@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KrasTrack - Мои маршруты</title>
+    
+    <!-- PWA Meta -->
+    <meta name="theme-color" content="#0B3B2C">
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- TailwindCSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- OpenLayers CSS & JS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v9.2.4/ol.css">
+    <script src="https://cdn.jsdelivr.net/npm/ol@v9.2.4/dist/ol.js"></script>
+    
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * { 
+            font-family: 'Inter', sans-serif; 
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background-color: #F8F9FA;
+            color: #2D3436;
+            padding-bottom: 80px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        #map {
+            height: calc(100vh - 180px);
+            width: 100%;
+            border-radius: 24px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            background: #e5e5e5; /* Показываем, что карта есть */
+        }
+        
+        .map-container {
+            flex: 1;
+            padding: 1rem;
+            position: relative;
+        }
+        
+        .stats-panel {
+            position: absolute;
+            top: 30px;
+            left: 30px;
+            background: white;
+            border-radius: 16px;
+            padding: 1rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            z-index: 1000;
+            min-width: 160px;
+        }
+        
+        .stats-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #0B3B2C;
+            line-height: 1.2;
+        }
+        
+        .route-list {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            background: white;
+            border-radius: 16px;
+            padding: 1rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            z-index: 1000;
+            width: 240px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .route-list-item {
+            display: flex;
+            align-items: center;
+            padding: 0.5rem;
+            border-bottom: 1px solid #E9ECEF;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .route-list-item:hover {
+            background: #F2C94C20;
+        }
+        
+        .route-list-item.active {
+            background: #0B3B2C10;
+            border-left: 3px solid #F2C94C;
+        }
+        
+        .route-badge {
+            width: 32px;
+            height: 32px;
+            background: #0B3B2C;
+            color: white;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            margin-right: 0.75rem;
+        }
+        
+        .route-count {
+            font-size: 0.75rem;
+            color: #6C757D;
+        }
+        
+        .legend {
+            position: absolute;
+            bottom: 100px;
+            left: 30px;
+            background: white;
+            padding: 0.75rem;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+        
+        .legend-line {
+            width: 30px;
+            height: 4px;
+            margin-right: 0.5rem;
+            border-radius: 2px;
+        }
+        
+        .thin { background: #0B3B2C; opacity: 0.3; }
+        .medium { background: #0B3B2C; opacity: 0.6; }
+        .thick { background: #0B3B2C; opacity: 1; }
+        
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            padding: 0.75rem 1.5rem;
+            display: flex;
+            justify-content: space-around;
+            box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.05);
+            border-radius: 24px 24px 0 0;
+            z-index: 1000;
+        }
+        
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #ADB5BD;
+            text-decoration: none;
+            font-size: 0.75rem;
+        }
+        
+        .nav-item.active {
+            color: #0B3B2C;
+            font-weight: 600;
+        }
+        
+        .nav-item i {
+            font-size: 1.5rem;
+            margin-bottom: 0.25rem;
+        }
+        
+        .reset-btn {
+            position: absolute;
+            bottom: 100px;
+            right: 30px;
+            background: white;
+            width: 44px;
+            height: 44px;
+            border-radius: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            cursor: pointer;
+            z-index: 1000;
+            border: none;
+            color: #0B3B2C;
+        }
+        
+        .refresh-btn {
+            position: absolute;
+            bottom: 160px;
+            right: 30px;
+            background: white;
+            width: 44px;
+            height: 44px;
+            border-radius: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            cursor: pointer;
+            z-index: 1000;
+            border: none;
+            color: #0B3B2C;
+        }
+        
+        .no-data {
+            text-align: center;
+            color: #6C757D;
+            padding: 2rem;
+        }
+    </style>
+</head>
+<body>
+<!-- Офлайн индикатор -->
+<div id="offlineIndicator" style="
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: #F2C94C;
+    color: #2D3436;
+    text-align: center;
+    padding: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    z-index: 9999;
+    transform: translateY(-100%);
+    transition: transform 0.3s;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+">
+    <i class="fas fa-wifi mr-2"></i>
+    <span>Вы работаете в офлайн-режиме</span>
+</div>
+
+<script>
+    // Индикатор офлайн режима
+    function updateOnlineStatus() {
+        const indicator = document.getElementById('offlineIndicator');
+        if (!navigator.onLine) {
+            indicator.style.transform = 'translateY(0)';
+        } else {
+            indicator.style.transform = 'translateY(-100%)';
+        }
+    }
+    
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+    updateOnlineStatus();
+    
+    // Принудительная регистрация Service Worker
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('sw.js')
+                .then(reg => {
+                    console.log('SW registered:', reg);
+                    
+                    // Проверяем, активен ли SW
+                    if (reg.active) {
+                        console.log('SW активен, версия:', CACHE_NAME);
+                    }
+                    
+                    // Слушаем обновления
+                    reg.addEventListener('updatefound', () => {
+                        const newWorker = reg.installing;
+                        console.log('Найдено обновление SW');
+                        
+                        newWorker.addEventListener('statechange', () => {
+                            if (newWorker.state === 'installed') {
+                                if (navigator.serviceWorker.controller) {
+                                    console.log('Новая версия готова, перезагрузите страницу');
+                                    // Можно показать уведомление о необходимости обновления
+                                }
+                            }
+                        });
+                    });
+                })
+                .catch(err => {
+                    console.error('SW registration failed:', err);
+                });
+        });
+    }
+</script>
+    <!-- Header -->
+    <div class="flex items-center justify-between p-4">
+        <div class="flex items-center">
+            <a href="index.html" class="text-2xl mr-4 text-[#0B3B2C]">
+                <i class="fas fa-arrow-left"></i>
+            </a>
+            <div>
+                <h1 class="text-2xl font-bold text-[#0B3B2C]">Мои маршруты</h1>
+                <p class="text-gray-500 text-sm" id="basedOnInfo">Загрузка...</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="map-container relative">
+        <!-- Статистика -->
+        <div class="stats-panel">
+            <div class="text-sm text-gray-500">Мои билеты</div>
+            <div class="stats-value" id="totalTickets">0</div>
+            <div class="text-xs text-gray-500 mt-2">Маршрутов</div>
+            <div class="text-lg font-bold text-[#F2C94C]" id="usedRoutes">0</div>
+        </div>
+        
+        <!-- Список маршрутов -->
+        <div class="route-list">
+            <div class="font-semibold mb-2 text-sm">Мои маршруты</div>
+            <div id="routesList">
+                <div class="text-center text-gray-400 p-4">
+                    <i class="fas fa-spinner fa-spin"></i>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Легенда -->
+        <div class="legend">
+            <div class="font-semibold mb-1 text-xs">Частота</div>
+            <div class="flex items-center gap-3">
+                <div class="flex items-center">
+                    <div class="legend-line thin"></div>
+                    <span class="text-xs">Редко</span>
+                </div>
+                <div class="flex items-center">
+                    <div class="legend-line medium"></div>
+                    <span class="text-xs">Средне</span>
+                </div>
+                <div class="flex items-center">
+                    <div class="legend-line thick"></div>
+                    <span class="text-xs">Часто</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Кнопки -->
+        <button class="refresh-btn" id="refreshBtn">
+            <i class="fas fa-sync-alt"></i>
+        </button>
+        
+        <button class="reset-btn" id="resetView">
+            <i class="fas fa-crosshairs"></i>
+        </button>
+        
+        <!-- Карта -->
+        <div id="map"></div>
+    </div>
+    
+    <!-- Навигация -->
+    <nav class="bottom-nav">
+        <a href="index.html" class="nav-item">
+            <i class="fas fa-home"></i>
+            <span>Главная</span>
+        </a>
+        <a href="dashboard.html" class="nav-item">
+            <i class="fas fa-chart-pie"></i>
+            <span>Дашборд</span>
+        </a>
+        <a href="map-routes.html" class="nav-item active">
+            <i class="fas fa-map"></i>
+            <span>Маршруты</span>
+        </a>
+        <a href="map-stops.html" class="nav-item">
+            <i class="fas fa-map-marked-alt"></i>
+            <span>Остановки</span>
+        </a>
+    </nav>
+    
+    <script>
+        // ============ РАБОТА С БИЛЕТАМИ ============
+        function getTicketsFromStorage() {
+            try {
+                const stored = localStorage.getItem('krastrack_tickets');
+                return stored ? JSON.parse(stored) : [];
+            } catch (e) {
+                console.error('Ошибка чтения билетов:', e);
+                return [];
+            }
+        }
+        
+        function getRouteStats() {
+            const tickets = getTicketsFromStorage();
+            const stats = {};
+            
+            tickets.forEach(ticket => {
+                if (!stats[ticket.routeNumber]) {
+                    stats[ticket.routeNumber] = {
+                        count: 0,
+                        startStops: new Set(),
+                        endStops: new Set()
+                    };
+                }
+                stats[ticket.routeNumber].count++;
+                stats[ticket.routeNumber].startStops.add(ticket.startStop);
+                stats[ticket.routeNumber].endStops.add(ticket.endStop);
+            });
+            
+            return stats;
+        }
+        
+        // ============ ДАННЫЕ МАРШРУТОВ ============
+        const ROUTES_DB = {
+            "2": {
+                name: "ул. Гусарова — пос. Таймыр",
+                stops: [
+                    { name: "ул. Гусарова", lat: 56.0483, lon: 92.9258 },
+                    { name: "ДК имени 1 Мая", lat: 56.0501, lon: 92.9204 },
+                    { name: "ул. Бограда", lat: 56.0522, lon: 92.9101 },
+                    { name: "Предмостная площадь", lat: 56.0556, lon: 92.8947 },
+                    { name: "пос. Таймыр", lat: 56.0612, lon: 92.8815 }
+                ]
+            },
+            "3": {
+                name: "Автовокзал Восточный — Предмостная площадь",
+                stops: [
+                    { name: "Автовокзал Восточный", lat: 56.0333, lon: 92.9961 },
+                    { name: "ДК Кировский", lat: 56.0367, lon: 92.9854 },
+                    { name: "ул. Щорса", lat: 56.0402, lon: 92.9723 },
+                    { name: "Кинотеатр 'Современник'", lat: 56.0438, lon: 92.9589 },
+                    { name: "ул. Калинина", lat: 56.0489, lon: 92.9432 },
+                    { name: "Предмостная площадь", lat: 56.0556, lon: 92.8947 }
+                ]
+            },
+            "5": {
+                name: "Ж/д вокзал — мкр. Солнечный",
+                stops: [
+                    { name: "Железнодорожный вокзал", lat: 56.0314, lon: 92.8686 },
+                    { name: "Театр оперы и балета", lat: 56.0147, lon: 92.8752 },
+                    { name: "Центральный рынок", lat: 56.0083, lon: 92.8861 },
+                    { name: "Красная площадь", lat: 56.0125, lon: 92.8956 },
+                    { name: "ТРК Комсомолл", lat: 56.0219, lon: 92.9089 },
+                    { name: "мкр. Солнечный", lat: 56.0314, lon: 92.9467 }
+                ]
+            },
+            "8": {
+                name: "КрАЗ — ул. Шахтеров",
+                stops: [
+                    { name: "КрАЗ", lat: 56.0489, lon: 93.1147 },
+                    { name: "Площадь Металлургов", lat: 56.0483, lon: 93.0922 },
+                    { name: "ДК 'Красноярск'", lat: 56.0447, lon: 93.0714 },
+                    { name: "ул. Киренского", lat: 56.0408, lon: 93.0489 },
+                    { name: "ул. Шахтеров", lat: 56.0361, lon: 93.0253 }
+                ]
+            },
+            "11": {
+                name: "мкр. Северный — ул. Ястынская",
+                stops: [
+                    { name: "мкр. Северный", lat: 56.0639, lon: 92.8456 },
+                    { name: "Политехнический институт", lat: 56.0586, lon: 92.8567 },
+                    { name: "ул. Борисова", lat: 56.0528, lon: 92.8683 },
+                    { name: "Детский мир", lat: 56.0467, lon: 92.8808 },
+                    { name: "ул. Ястынская", lat: 56.0389, lon: 92.8936 }
+                ]
+            }
+        };
+        
+        // ============ КАРТА ============
+        class RoutesMap {
+            constructor() {
+                this.map = null;
+                this.routeLayers = {};
+                this.popup = null;
+                this.center = ol.proj.fromLonLat([92.8932, 56.0153]);
+                
+                // Ждем загрузки DOM
+                if (document.readyState === 'loading') {
+                    document.addEventListener('DOMContentLoaded', () => this.init());
+                } else {
+                    this.init();
+                }
+            }
+            
+            init() {
+                console.log('Инициализация карты маршрутов');
+                this.initMap();
+                this.loadData();
+                this.initEventListeners();
+                
+                // Обновляем каждые 3 секунды
+                setInterval(() => this.loadData(), 3000);
+            }
+            
+            initMap() {
+                this.map = new ol.Map({
+                    target: 'map',
+                    layers: [
+                        new ol.layer.Tile({
+                            source: new ol.source.OSM()
+                        })
+                    ],
+                    view: new ol.View({
+                        center: this.center,
+                        zoom: 12
+                    })
+                });
+                console.log('Карта создана');
+            }
+            
+            loadData() {
+                const routeStats = getRouteStats();
+                const tickets = getTicketsFromStorage();
+                
+                console.log('Загружено билетов:', tickets.length);
+                console.log('Статистика маршрутов:', routeStats);
+                
+                // Обновляем статистику
+                document.getElementById('totalTickets').textContent = tickets.length;
+                document.getElementById('usedRoutes').textContent = Object.keys(routeStats).length;
+                document.getElementById('basedOnInfo').textContent = 
+                    tickets.length === 0 ? 'Нет билетов' : `на основе ${tickets.length} билетов`;
+                
+                // Обновляем карту
+                this.renderRoutes(routeStats);
+                this.renderRoutesList(routeStats);
+            }
+            
+            renderRoutes(routeStats) {
+                // Удаляем старые слои
+                Object.values(this.routeLayers).forEach(layer => {
+                    this.map.removeLayer(layer);
+                });
+                this.routeLayers = {};
+                
+                if (Object.keys(routeStats).length === 0) return;
+                
+                // Максимальное количество поездок
+                const counts = Object.values(routeStats).map(r => r.count);
+                const maxCount = Math.max(...counts);
+                
+                // Рисуем маршруты
+                Object.keys(routeStats).forEach(routeNumber => {
+                    const routeData = ROUTES_DB[routeNumber];
+                    if (!routeData) {
+                        console.log('Нет данных для маршрута', routeNumber);
+                        return;
+                    }
+                    
+                    const count = routeStats[routeNumber].count;
+                    const weight = 3 + (count / maxCount) * 9;
+                    
+                    // Координаты
+                    const coordinates = routeData.stops.map(stop => 
+                        ol.proj.fromLonLat([stop.lon, stop.lat])
+                    );
+                    
+                    const feature = new ol.Feature({
+                        geometry: new ol.geom.LineString(coordinates),
+                        routeNumber: routeNumber,
+                        count: count
+                    });
+                    
+                    feature.setStyle(
+                        new ol.style.Style({
+                            stroke: new ol.style.Stroke({
+                                color: '#0B3B2C',
+                                width: weight,
+                                lineCap: 'round'
+                            })
+                        })
+                    );
+                    
+                    const source = new ol.source.Vector({
+                        features: [feature]
+                    });
+                    
+                    const layer = new ol.layer.Vector({ source });
+                    this.map.addLayer(layer);
+                    this.routeLayers[routeNumber] = layer;
+                });
+            }
+            
+            renderRoutesList(routeStats) {
+                const listElement = document.getElementById('routesList');
+                
+                if (Object.keys(routeStats).length === 0) {
+                    listElement.innerHTML = `
+                        <div class="text-center text-gray-400 p-4">
+                            <i class="fas fa-ticket-alt text-3xl mb-2 opacity-30"></i>
+                            <p class="text-sm">Нет маршрутов</p>
+                            <p class="text-xs mt-2">Добавьте билеты на главной</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                const sortedRoutes = Object.keys(routeStats).sort((a, b) => 
+                    routeStats[b].count - routeStats[a].count
+                );
+                
+                listElement.innerHTML = sortedRoutes.map(routeNum => {
+                    const stats = routeStats[routeNum];
+                    return `
+                        <div class="route-list-item" data-route="${routeNum}">
+                            <div class="route-badge">${routeNum}</div>
+                            <div>
+                                <div class="font-medium">Маршрут ${routeNum}</div>
+                                <div class="route-count">${stats.count} поездок</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            
+            showRoutePopup(routeNumber, coordinate) {
+                const routeStats = getRouteStats();
+                const stats = routeStats[routeNumber];
+                const routeData = ROUTES_DB[routeNumber];
+                
+                if (!stats) return;
+                
+                if (this.popup) {
+                    this.map.removeOverlay(this.popup);
+                }
+                
+                const element = document.createElement('div');
+                element.className = 'bg-white rounded-xl p-3 shadow-lg min-w-[200px]';
+                element.innerHTML = `
+                    <div class="font-bold text-[#0B3B2C] mb-2">Маршрут ${routeNumber}</div>
+                    <div class="text-sm mb-2">${routeData?.name || ''}</div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-gray-500">Поездок:</span>
+                        <span class="font-bold">${stats.count}</span>
+                    </div>
+                `;
+                
+                this.popup = new ol.Overlay({
+                    element: element,
+                    positioning: 'bottom-center',
+                    offset: [0, -10]
+                });
+                
+                this.map.addOverlay(this.popup);
+                this.popup.setPosition(coordinate);
+            }
+            
+            highlightRoute(routeNumber) {
+                const routeStats = getRouteStats();
+                const counts = Object.values(routeStats).map(r => r.count);
+                const maxCount = Math.max(...counts, 1);
+                
+                // Сброс стилей
+                Object.keys(this.routeLayers).forEach(num => {
+                    const layer = this.routeLayers[num];
+                    if (!layer) return;
+                    
+                    const feature = layer.getSource().getFeatures()[0];
+                    const count = routeStats[num]?.count || 0;
+                    const weight = 3 + (count / maxCount) * 9;
+                    
+                    feature.setStyle(
+                        new ol.style.Style({
+                            stroke: new ol.style.Stroke({
+                                color: '#0B3B2C',
+                                width: weight,
+                                lineCap: 'round'
+                            })
+                        })
+                    );
+                });
+                
+                // Подсветка выбранного
+                const layer = this.routeLayers[routeNumber];
+                if (!layer) return;
+                
+                const feature = layer.getSource().getFeatures()[0];
+                feature.setStyle(
+                    new ol.style.Style({
+                        stroke: new ol.style.Stroke({
+                            color: '#F2C94C',
+                            width: 8,
+                            lineCap: 'round'
+                        })
+                    })
+                );
+                
+                // Центрируем
+                const extent = feature.getGeometry().getExtent();
+                this.map.getView().fit(extent, { padding: [50, 50, 50, 50] });
+                
+                // Выделяем в списке
+                document.querySelectorAll('.route-list-item').forEach(item => {
+                    item.classList.remove('active');
+                    if (item.dataset.route === routeNumber) {
+                        item.classList.add('active');
+                    }
+                });
+            }
+            
+            initEventListeners() {
+                // Клик по карте
+                this.map.on('click', (evt) => {
+                    let clicked = false;
+                    
+                    Object.keys(this.routeLayers).forEach(routeNum => {
+                        const layer = this.routeLayers[routeNum];
+                        if (!layer) return;
+                        
+                        const feature = layer.getSource().getFeatures()[0];
+                        const coord = evt.coordinate;
+                        const point = new ol.geom.Point(coord);
+                        
+                        if (feature.getGeometry().intersectsExtent(point.getExtent())) {
+                            this.showRoutePopup(routeNum, coord);
+                            clicked = true;
+                        }
+                    });
+                    
+                    if (!clicked && this.popup) {
+                        this.map.removeOverlay(this.popup);
+                        this.popup = null;
+                    }
+                });
+                
+                // Клик по маршруту в списке
+                document.getElementById('routesList').addEventListener('click', (e) => {
+                    const item = e.target.closest('.route-list-item');
+                    if (item) {
+                        this.highlightRoute(item.dataset.route);
+                    }
+                });
+                
+                // Кнопка обновления
+                document.getElementById('refreshBtn').addEventListener('click', () => {
+                    this.loadData();
+                });
+                
+                // Сброс вида
+                document.getElementById('resetView').addEventListener('click', () => {
+                    this.map.getView().animate({
+                        center: this.center,
+                        zoom: 12,
+                        duration: 500
+                    });
+                    
+                    if (this.popup) {
+                        this.map.removeOverlay(this.popup);
+                        this.popup = null;
+                    }
+                });
+            }
+        }
+        
+        // Запускаем
+        new RoutesMap();
+    </script>
+</body>
+</html>

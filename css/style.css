@@ -1,0 +1,205 @@
+/* Дополнительные стили для KrasTrack */
+
+/* Анимации */
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+}
+
+/* Классы анимаций */
+.fade-in {
+    animation: fadeIn 0.3s ease-in;
+}
+
+.slide-up {
+    animation: slideUp 0.3s ease-out;
+}
+
+.pulse {
+    animation: pulse 2s infinite;
+}
+
+/* Кастомные стили для карт */
+.leaflet-container {
+    border-radius: 24px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    height: 500px;
+    width: 100%;
+    z-index: 1;
+}
+
+.route-popup .leaflet-popup-content {
+    margin: 10px;
+    font-family: 'Inter', sans-serif;
+}
+
+.route-stat {
+    padding: 8px;
+    border-bottom: 1px solid #E9ECEF;
+}
+
+.route-stat:last-child {
+    border-bottom: none;
+}
+
+/* Кастомные стили для графиков */
+.chart-container {
+    position: relative;
+    height: 300px;
+    width: 100%;
+}
+
+/* Стили для офлайн индикатора */
+.offline-indicator {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: #F2C94C;
+    color: #2D3436;
+    text-align: center;
+    padding: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    z-index: 2000;
+    transform: translateY(-100%);
+    transition: transform 0.3s;
+}
+
+.offline-indicator.show {
+    transform: translateY(0);
+}
+
+/* Стили для тостов */
+.toast {
+    position: fixed;
+    bottom: 100px;
+    left: 16px;
+    right: 16px;
+    background: #2D3436;
+    color: white;
+    padding: 12px 20px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 1500;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    transform: translateY(150%);
+    transition: transform 0.3s;
+}
+
+.toast.show {
+    transform: translateY(0);
+}
+
+.toast.success {
+    background: #0B3B2C;
+}
+
+.toast.error {
+    background: #DC3545;
+}
+
+.toast.warning {
+    background: #F2C94C;
+    color: #2D3436;
+}
+
+/* Стили для пустых состояний */
+.empty-state {
+    text-align: center;
+    padding: 48px 24px;
+    color: #ADB5BD;
+}
+
+.empty-state i {
+    font-size: 64px;
+    margin-bottom: 16px;
+    opacity: 0.5;
+}
+
+.empty-state h3 {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: #6C757D;
+}
+
+.empty-state p {
+    font-size: 14px;
+}
+
+/* Стили для загрузки */
+.skeleton {
+    background: linear-gradient(90deg, #E9ECEF 25%, #F8F9FA 50%, #E9ECEF 75%);
+    background-size: 200% 100%;
+    animation: loading 1.5s infinite;
+    border-radius: 8px;
+}
+
+@keyframes loading {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+/* Медиа запросы для разных устройств */
+@media (max-width: 640px) {
+    .content-card {
+        border-radius: 20px;
+        padding: 1.25rem;
+    }
+    
+    h1 {
+        font-size: 1.75rem;
+    }
+    
+    .leaflet-container {
+        height: 400px;
+    }
+}
+
+@media (min-width: 1024px) {
+    body {
+        max-width: 768px;
+        margin: 0 auto;
+        background: #E9ECEF;
+    }
+}
+
+/* Темная тема (опционально) */
+@media (prefers-color-scheme: dark) {
+    body.dark-theme {
+        background: #1a1a1a;
+        color: #f0f0f0;
+    }
+    
+    .dark-theme .content-card {
+        background: #2d2d2d;
+        color: #f0f0f0;
+    }
+    
+    .dark-theme .input-field {
+        background: #3d3d3d;
+        border-color: #4d4d4d;
+        color: #f0f0f0;
+    }
+}

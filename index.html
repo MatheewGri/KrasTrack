@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KrasTrack - учет билетов</title>
+    
+    <!-- PWA Meta -->
+    <meta name="theme-color" content="#0B3B2C">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- Apple Touch Icon (для iOS при добавлении на экран) -->
+    <link rel="apple-touch-icon" href="assets/icons/web/apple-touch-icon.png">
+    
+    <!-- Favicon для браузера -->
+    <link rel="icon" type="image/x-icon" href="assets/icons/web/favicon.ico">
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/web/icon-192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/web/icon-512.png">
+    
+    <!-- TailwindCSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom Styles -->
+    <style>
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        body {
+            background-color: #F8F9FA;
+            color: #2D3436;
+            padding-bottom: 80px; /* Space for bottom navigation */
+        }
+        
+        .content-card {
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            transition: transform 0.2s;
+        }
+        
+        .content-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+        }
+        
+        .btn-primary {
+            background-color: #0B3B2C;
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 12px;
+            font-weight: 600;
+            transition: all 0.3s;
+            border: none;
+            cursor: pointer;
+            width: 100%;
+        }
+        
+        .btn-primary:hover {
+            background-color: #1a4d3e;
+            transform: scale(1.02);
+        }
+        
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+        
+        .input-field {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 2px solid #E9ECEF;
+            border-radius: 12px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+            margin-top: 0.5rem;
+        }
+        
+        .input-field:focus {
+            outline: none;
+            border-color: #F2C94C;
+        }
+        
+        .floating-label {
+            position: relative;
+            margin-bottom: 1.5rem;
+        }
+        
+        .floating-label label {
+            position: absolute;
+            left: 1rem;
+            top: 0.5rem;
+            background: white;
+            padding: 0 0.25rem;
+            font-size: 0.75rem;
+            color: #6C757D;
+            font-weight: 500;
+        }
+        
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            padding: 0.75rem 1.5rem;
+            display: flex;
+            justify-content: space-around;
+            box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.05);
+            border-radius: 24px 24px 0 0;
+            z-index: 1000;
+        }
+        
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #ADB5BD;
+            text-decoration: none;
+            font-size: 0.75rem;
+            transition: color 0.3s;
+        }
+        
+        .nav-item.active {
+            color: #0B3B2C;
+            font-weight: 600;
+        }
+        
+        .nav-item i {
+            font-size: 1.5rem;
+            margin-bottom: 0.25rem;
+        }
+        
+        .stats-badge {
+            background: #F2C94C;
+            color: #2D3436;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.875rem;
+        }
+        
+        .ticket-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem;
+            border-bottom: 1px solid #E9ECEF;
+        }
+        
+        .ticket-item:last-child {
+            border-bottom: none;
+        }
+        
+        .route-badge {
+            background: #0B3B2C;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .animate-in {
+            animation: slideIn 0.3s ease-out;
+        }
+    </style>
+</head>
+<body class="p-4">
+<!-- Офлайн индикатор -->
+<div id="offlineIndicator" style="
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: #F2C94C;
+    color: #2D3436;
+    text-align: center;
+    padding: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    z-index: 9999;
+    transform: translateY(-100%);
+    transition: transform 0.3s;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+">
+    <i class="fas fa-wifi mr-2"></i>
+    <span>Вы работаете в офлайн-режиме</span>
+</div>
+
+<script>
+    // Индикатор офлайн режима
+    function updateOnlineStatus() {
+        const indicator = document.getElementById('offlineIndicator');
+        if (!navigator.onLine) {
+            indicator.style.transform = 'translateY(0)';
+        } else {
+            indicator.style.transform = 'translateY(-100%)';
+        }
+    }
+    
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+    updateOnlineStatus();
+    
+    // Принудительная регистрация Service Worker
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('sw.js')
+                .then(reg => {
+                    console.log('SW registered:', reg);
+                    
+                    // Проверяем, активен ли SW
+                    if (reg.active) {
+                        console.log('SW активен, версия:', CACHE_NAME);
+                    }
+                    
+                    // Слушаем обновления
+                    reg.addEventListener('updatefound', () => {
+                        const newWorker = reg.installing;
+                        console.log('Найдено обновление SW');
+                        
+                        newWorker.addEventListener('statechange', () => {
+                            if (newWorker.state === 'installed') {
+                                if (navigator.serviceWorker.controller) {
+                                    console.log('Новая версия готова, перезагрузите страницу');
+                                    // Можно показать уведомление о необходимости обновления
+                                }
+                            }
+                        });
+                    });
+                })
+                .catch(err => {
+                    console.error('SW registration failed:', err);
+                });
+        });
+    }
+</script>
+    <!-- Header -->
+    <div class="flex justify-between items-center mb-6 animate-in">
+        <div>
+            <h1 class="text-3xl font-bold text-[#0B3B2C]">KrasTrack</h1>
+            <p class="text-gray-500 text-sm mt-1">Учет автобусных билетов</p>
+        </div>
+        <div class="stats-badge">
+            <i class="fas fa-ticket-alt mr-1"></i>
+            <span id="totalTickets">0</span>
+        </div>
+    </div>
+    
+    <!-- Quick Stats Cards -->
+    <div class="grid grid-cols-2 gap-4 mb-6 animate-in">
+        <div class="content-card p-4 text-center">
+            <i class="fas fa-route text-2xl text-[#0B3B2C] mb-2"></i>
+            <div class="text-2xl font-bold" id="uniqueRoutes">0</div>
+            <div class="text-xs text-gray-500">Маршрутов</div>
+        </div>
+        <div class="content-card p-4 text-center">
+            <i class="fas fa-map-marker-alt text-2xl text-[#F2C94C] mb-2"></i>
+            <div class="text-2xl font-bold" id="uniqueStops">0</div>
+            <div class="text-xs text-gray-500">Остановок</div>
+        </div>
+    </div>
+    
+    <!-- Add Ticket Form -->
+    <div class="content-card animate-in" style="animation-delay: 0.1s">
+        <h2 class="text-lg font-semibold mb-4 flex items-center">
+            <i class="fas fa-plus-circle text-[#0B3B2C] mr-2"></i>
+            Добавить билет
+        </h2>
+        
+        <form id="ticketForm">
+            <div class="floating-label">
+                <label for="routeNumber">Номер маршрута</label>
+                <input type="text" id="routeNumber" class="input-field" placeholder="Например: 15" required>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-3">
+                <div class="floating-label">
+                    <label for="startStop">Начальная остановка</label>
+                    <input type="text" id="startStop" class="input-field" placeholder="Откуда" required>
+                </div>
+                <div class="floating-label">
+                    <label for="endStop">Конечная остановка</label>
+                    <input type="text" id="endStop" class="input-field" placeholder="Куда" required>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <div class="floating-label">
+                    <label for="date">Дата</label>
+                    <input type="date" id="date" class="input-field" value="<?php echo date('Y-m-d'); ?>" required>
+                </div>
+                <div class="floating-label">
+                    <label for="price">Цена (₽)</label>
+                    <input type="number" id="price" class="input-field" placeholder="Необязательно" step="0.1">
+                </div>
+            </div>
+            
+            <button type="submit" class="btn-primary">
+                <i class="fas fa-save mr-2"></i>
+                Сохранить билет
+            </button>
+        </form>
+    </div>
+    
+    <!-- Recent Tickets -->
+    <div class="content-card animate-in" style="animation-delay: 0.2s">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-lg font-semibold flex items-center">
+                <i class="fas fa-history text-[#0B3B2C] mr-2"></i>
+                Последние билеты
+            </h2>
+            <button id="clearAllBtn" class="text-red-500 text-sm hover:text-red-700 transition">
+                <i class="fas fa-trash-alt mr-1"></i>
+                Очистить
+            </button>
+        </div>
+        
+        <div id="recentTicketsList" class="divide-y divide-gray-100">
+            <!-- Tickets will be dynamically inserted here -->
+            <div class="text-center text-gray-400 py-8">
+                <i class="fas fa-ticket-alt text-4xl mb-2 opacity-30"></i>
+                <p>Нет добавленных билетов</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+        <a href="index.html" class="nav-item active">
+            <i class="fas fa-home"></i>
+            <span>Главная</span>
+        </a>
+        <a href="dashboard.html" class="nav-item">
+            <i class="fas fa-chart-pie"></i>
+            <span>Дашборд</span>
+        </a>
+        <a href="map-routes.html" class="nav-item">
+            <i class="fas fa-map"></i>
+            <span>Маршруты</span>
+        </a>
+        <a href="map-stops.html" class="nav-item">
+            <i class="fas fa-map-marked-alt"></i>
+            <span>Остановки</span>
+        </a>
+    </nav>
+    
+    <!-- Confirmation Modal (hidden by default) -->
+    <div id="confirmModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-2xl p-6 max-w-sm w-full animate-in">
+            <h3 class="text-xl font-bold mb-2">Подтверждение</h3>
+            <p class="text-gray-600 mb-6">Вы уверены, что хотите удалить все билеты?</p>
+            <div class="flex gap-3">
+                <button id="cancelDelete" class="flex-1 px-4 py-2 border border-gray-300 rounded-xl hover:bg-gray-50 transition">
+                    Отмена
+                </button>
+                <button id="confirmDelete" class="flex-1 px-4 py-2 bg-red-500 text-white rounded-xl hover:bg-red-600 transition">
+                    Удалить
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script>
+        // Local storage management
+        class TicketStorage {
+            constructor() {
+                this.STORAGE_KEY = 'krastrack_tickets';
+                this.tickets = this.loadTickets();
+            }
+            
+            loadTickets() {
+                const stored = localStorage.getItem(this.STORAGE_KEY);
+                return stored ? JSON.parse(stored) : [];
+            }
+            
+            saveTickets() {
+                localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.tickets));
+                this.updateUI();
+            }
+            
+            addTicket(ticket) {
+                const newTicket = {
+                    ...ticket,
+                    id: Date.now() + '-' + Math.random().toString(36).substr(2, 9),
+                    date: ticket.date || new Date().toISOString().split('T')[0]
+                };
+                this.tickets.unshift(newTicket); // Add to beginning
+                this.saveTickets();
+                return newTicket;
+            }
+            
+            deleteAllTickets() {
+                this.tickets = [];
+                this.saveTickets();
+            }
+            
+            getRecentTickets(limit = 5) {
+                return this.tickets.slice(0, limit);
+            }
+            
+            getStats() {
+                const routes = new Set();
+                const stops = new Set();
+                
+                this.tickets.forEach(ticket => {
+                    routes.add(ticket.routeNumber);
+                    stops.add(ticket.startStop);
+                    stops.add(ticket.endStop);
+                });
+                
+                return {
+                    totalTickets: this.tickets.length,
+                    uniqueRoutes: routes.size,
+                    uniqueStops: stops.size
+                };
+            }
+            
+            updateUI() {
+                // Update stats
+                const stats = this.getStats();
+                document.getElementById('totalTickets').textContent = stats.totalTickets;
+                document.getElementById('uniqueRoutes').textContent = stats.uniqueRoutes;
+                document.getElementById('uniqueStops').textContent = stats.uniqueStops;
+                
+                // Update recent tickets list
+                this.renderRecentTickets();
+            }
+            
+            renderRecentTickets() {
+                const listElement = document.getElementById('recentTicketsList');
+                const recent = this.getRecentTickets();
+                
+                if (recent.length === 0) {
+                    listElement.innerHTML = `
+                        <div class="text-center text-gray-400 py-8">
+                            <i class="fas fa-ticket-alt text-4xl mb-2 opacity-30"></i>
+                            <p>Нет добавленных билетов</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                listElement.innerHTML = recent.map(ticket => `
+                    <div class="ticket-item hover:bg-gray-50 transition">
+                        <div class="flex items-center space-x-3">
+                            <div class="route-badge text-sm">${ticket.routeNumber}</div>
+                            <div>
+                                <div class="font-medium">
+                                    ${ticket.startStop} → ${ticket.endStop}
+                                </div>
+                                <div class="text-xs text-gray-500">
+                                    <i class="far fa-calendar-alt mr-1"></i>${ticket.date}
+                                    ${ticket.price ? `<span class="mx-1">•</span><i class="fas fa-ruble-sign mr-1"></i>${ticket.price}` : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <i class="fas fa-chevron-right text-gray-400"></i>
+                    </div>
+                `).join('');
+            }
+        }
+        
+        // Initialize storage
+        const storage = new TicketStorage();
+        
+        // Form submission
+        document.getElementById('ticketForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const ticket = {
+                routeNumber: document.getElementById('routeNumber').value.trim(),
+                startStop: document.getElementById('startStop').value.trim(),
+                endStop: document.getElementById('endStop').value.trim(),
+                date: document.getElementById('date').value,
+                price: document.getElementById('price').value ? parseFloat(document.getElementById('price').value) : null
+            };
+            
+            // Basic validation
+            if (!ticket.routeNumber || !ticket.startStop || !ticket.endStop) {
+                alert('Пожалуйста, заполните все обязательные поля');
+                return;
+            }
+            
+            storage.addTicket(ticket);
+            
+            // Reset form
+            e.target.reset();
+            document.getElementById('date').value = new Date().toISOString().split('T')[0];
+            
+            // Show success feedback
+            const btn = e.target.querySelector('button[type="submit"]');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-check mr-2"></i>Добавлено!';
+            btn.style.backgroundColor = '#28a745';
+            
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+                btn.style.backgroundColor = '';
+            }, 1500);
+        });
+        
+        // Clear all functionality with modal
+        const modal = document.getElementById('confirmModal');
+        const clearBtn = document.getElementById('clearAllBtn');
+        const cancelBtn = document.getElementById('cancelDelete');
+        const confirmBtn = document.getElementById('confirmDelete');
+        
+        clearBtn.addEventListener('click', () => {
+            if (storage.tickets.length === 0) {
+                alert('Нет билетов для удаления');
+                return;
+            }
+            modal.classList.remove('hidden');
+        });
+        
+        cancelBtn.addEventListener('click', () => {
+            modal.classList.add('hidden');
+        });
+        
+        confirmBtn.addEventListener('click', () => {
+            storage.deleteAllTickets();
+            modal.classList.add('hidden');
+        });
+        
+        // Close modal on outside click
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                modal.classList.add('hidden');
+            }
+        });
+        
+        // Initialize UI on load
+        document.addEventListener('DOMContentLoaded', () => {
+            storage.updateUI();
+        });
+    </script>
+    
+    <!-- Register Service Worker for PWA -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(registration => {
+                        console.log('ServiceWorker registered');
+                    })
+                    .catch(err => {
+                        console.log('ServiceWorker registration failed: ', err);
+                    });
+            });
+        }
+    </script>
+</body>
+</html>
